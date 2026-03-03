@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VOTE</title>
+
+  <!-- React + Babel -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+
+  <!-- Firebase -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import {
+      getDatabase, ref, push, onValue, update, remove, set
+    } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+    // ============================================================
+    // 🔥 REMPLACE CES VALEURS PAR TES INFOS FIREBASE
+    // ============================================================
+    const firebaseConfig = {
+      apiKey:            "AIzaSyDT-EIT3twr4J4AM-X-fjK_74TCA0V4z0M",
+      authDomain:        "vote-i.firebaseapp.com",
+      databaseURL:       "https://vote-i-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId:         "vote-i",
+      storageBucket:     "vote-i.firebasestorage.app",
+      messagingSenderId: "364152752200",
+      appId:             "1:364152752200:web:216ea945ed76d6dc31307d"
+    };
+    // ============================================================
+
+    const app = initializeApp(firebaseConfig);
+    const db  = getDatabase(app);
+    window.__firebase = { db, ref, push, onValue, update, remove, set };
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Bebas+Neue&display=swap" rel="stylesheet" />
+
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --orange: #FF5C00;
+      --orange-glow: #FF5C0066;
+      --bg: #080808;
+      --border: #222;
+      --text: #eee;
+      --muted: #555;
+      --red: #e03434;
+    }
+    html, body { background: var(--bg); }
+
+    .app {
+      background: #080808;
+      color: #eee;
+      font-family: 'Space Mono', monospace;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 60px 20px;
+    }
+    .topbar {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      display: flex;
+      justify-content: flex-end;
+      padding: 16px 24px;
+      z-index: 50;
+      background: linear-gradient(to bottom, #080808cc, transparent);
+    }
+    .manage-btn {
+      background: #111;
+      border: 1px solid #222;
+      border-radius: 12px;
+      color: #eee;
+      font-family: 'Space Mono', monospace;
+      font-size: 0.75rem;
+      letter-spacing: 0.1em;
+      padding: 10px 18px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: border-color 0.2s, color 0.2s;
+    }
+    .manage-btn:hover { border-color: #FF5C00; color: #FF5C00; }
+
+    .title {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: clamp(4rem, 12vw, 9rem);
+      letter-spacing: 0.08em;
+      color: #FF5C00;
+      text-shadow: 0 0 60px #FF5C0066;
+      line-height: 1;
+      z-index: 1;
+    }
+    .sub {
+      font-size: 0.7rem;
+      color: #555;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      margin-top: 6px;
+      margin-bottom: 60px;
+      z-index: 1;
+    }
+    .create-btn {
+      background: #FF5C00;
+      color: #000;
+      border: none;
+      border-radius: 14px;
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 1.6rem;
+      letter-spacing: 0.15em;
+      padding: 18px 56px;
+      cursor: pointer;
+      z-index: 1;
+      transition: transform 0.1s, box-shadow 0.2s;
+      margin-bottom: 80px;
+    }
+    .create-btn:hover { transform: scale(1.04); box-shadow: 0 0 40px 8px #FF5C0066; }
+    .create-btn:active { transform: scale(0.97); }
+
+    .votes-list {
+      width: min(700px, 100%);
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      z-index: 1;
+    }
+    .vote-card {
+      background: #111;
+      border: 1px solid #222;
+      border-radius: 18px;
+      padding: 30px;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.3s, opacity 0.3s;
+    }
+    .vote-card.expired { border-color: #1e1e1e; opacity: 0.75; }
+    .vote-card::before {
+      content: '';
+      position: absolute;
+      left: 0; top: 16px; bottom: 16px;
+      width: 3px;
+      background: #FF5C00;
+      border-radius: 0 3px 3px 0;
+      transition: background 0.3s;
+    }
+    .vote-card.expired::before { background: #2a2a2a; }
+    .vote-card h3 {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 1.5rem;
+      letter-spacing: 0.08em;
+      color: #FF5C00;
+      margin-bottom: 16px;
+      transition: color 0.3s;
+    }
+    .vote-card.expired h3 { color: #444; }
+
+    /* COUNTDOWN */
+    .countdown-wrap { margin-bottom: 18px; }
+    .countdown-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.62rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      padding: 5px 11px;
+      border-radius: 8px;
+      border: 1px solid #252525;
+      background: #161616;
+      color: #aaa;
+      font-family: 'Space Mono', monospace;
+    }
+    .countdown-badge.urgent { border-color: #4a1010; color: #e03434; animation: pulse-red 1s ease-in-out infinite; }
+    .countdown-badge.warning { border-color: #3a2800; color: #ffaa00; }
+    .countdown-badge.done { border-color: #1e1e1e; color: #444; }
+    @keyframes pulse-red {
+      0%, 100% { box-shadow: none; }
+      50% { box-shadow: 0 0 0 3px #e0343418; }
+    }
+    .cd-dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+    .cd-dot.live { animation: blink 1.4s ease-in-out infinite; }
+    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.15; } }
+    .time-bar-bg { height: 2px; background: #181818; border-radius: 2px; margin-top: 8px; overflow: hidden; }
+    .time-bar-fill { height: 100%; border-radius: 2px; transition: width 1s linear, background 0.5s; }
+
+    .opt-btn {
+      background: #181818;
+      border: 1px solid #222;
+      border-radius: 12px;
+      color: #eee;
+      font-family: 'Space Mono', monospace;
+      font-size: 0.85rem;
+      padding: 14px 20px;
+      cursor: pointer;
+      transition: all 0.15s;
+      width: 100%;
+      text-align: left;
+      display: block;
+      margin-bottom: 12px;
+    }
+    .opt-btn:hover:not(:disabled) { border-color: #FF5C00; color: #FF5C00; }
+    .opt-btn:disabled { cursor: not-allowed; opacity: 0.35; }
+
+    .result-row { margin-bottom: 16px; }
+    .result-labels { display: flex; justify-content: space-between; font-size: 0.8rem; margin-bottom: 6px; }
+    .result-bar-bg { background: #1a1a1a; height: 4px; width: 100%; overflow: hidden; border-radius: 4px; }
+    .result-bar-fill { height: 100%; background: #FF5C00; border-radius: 4px; transition: width 0.5s cubic-bezier(0.4,0,0.2,1); }
+    .vote-card.expired .result-bar-fill { background: #2e2e2e; }
+    .vote-meta { margin-top: 16px; font-size: 0.6rem; color: #555; letter-spacing: 0.2em; text-transform: uppercase; }
+
+    .loading-spinner {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      padding: 60px;
+      color: #555;
+      font-size: 0.7rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+    }
+    .spinner {
+      width: 28px; height: 28px;
+      border: 2px solid #222;
+      border-top-color: #FF5C00;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .empty {
+      color: #555;
+      font-size: 0.75rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      text-align: center;
+      padding: 40px;
+      border: 1px dashed #222;
+      border-radius: 18px;
+    }
+
+    /* OVERLAY / MODALS */
+    .overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.85);
+      z-index: 100;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      backdrop-filter: blur(4px);
+    }
+    .modal {
+      background: #111;
+      border: 1px solid #222;
+      border-radius: 20px;
+      padding: 40px;
+      width: min(560px, 95vw);
+      position: relative;
+    }
+    .modal h2 {
+      font-family: 'Bebas Neue', sans-serif;
+      font-size: 2rem;
+      letter-spacing: 0.1em;
+      color: #FF5C00;
+      margin-bottom: 30px;
+    }
+    .field { margin-bottom: 20px; }
+    .field label {
+      display: block;
+      font-size: 0.65rem;
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      color: #555;
+      margin-bottom: 8px;
+    }
+    .field input, .field select {
+      width: 100%;
+      background: #181818;
+      border: 1px solid #222;
+      border-radius: 10px;
+      color: #eee;
+      font-family: 'Space Mono', monospace;
+      font-size: 0.9rem;
+      padding: 12px 14px;
+      outline: none;
+      transition: border-color 0.2s;
+      appearance: none;
+      -webkit-appearance: none;
+    }
+    .field input:focus, .field select:focus { border-color: #FF5C00; }
+    .field select option { background: #181818; color: #eee; }
+    .field-hint { font-size: 0.58rem; color: #444; letter-spacing: 0.1em; margin-top: 6px; }
+    .modal-actions { display: flex; gap: 12px; margin-top: 30px; justify-content: flex-end; }
+    .btn-cancel {
+      background: transparent; border: 1px solid #222; border-radius: 10px;
+      color: #555; font-family: 'Space Mono', monospace; font-size: 0.75rem;
+      padding: 10px 20px; cursor: pointer; transition: all 0.2s;
+    }
+    .btn-cancel:hover { border-color: #eee; color: #eee; }
+    .btn-submit {
+      background: #FF5C00; border: none; border-radius: 10px;
+      color: #000; font-family: 'Bebas Neue', sans-serif; font-size: 1.1rem;
+      letter-spacing: 0.1em; padding: 10px 28px; cursor: pointer; transition: opacity 0.2s;
+    }
+    .btn-submit:hover { opacity: 0.85; }
+    .btn-submit:disabled { opacity: 0.4; cursor: not-allowed; }
+    .close-btn {
+      position: absolute; top: 16px; right: 20px;
+      background: none; border: none; color: #555;
+      font-size: 1.3rem; cursor: pointer; line-height: 1; transition: color 0.2s;
+    }
+    .close-btn:hover { color: #eee; }
+
+    /* MANAGE MODAL */
+    .manage-modal {
+      background: #111; border: 1px solid #222; border-radius: 20px;
+      padding: 40px; width: min(700px, 95vw); max-height: 80vh;
+      overflow-y: auto; position: relative;
+    }
+    .manage-modal::-webkit-scrollbar { width: 4px; }
+    .manage-modal::-webkit-scrollbar-thumb { background: #222; border-radius: 4px; }
+    .manage-modal h2 { font-family: 'Bebas Neue', sans-serif; font-size: 2rem; letter-spacing: 0.1em; color: #eee; margin-bottom: 24px; }
+    .manage-item {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 16px; padding: 16px 20px; background: #181818;
+      border: 1px solid #222; border-radius: 14px; margin-bottom: 12px;
+    }
+    .manage-item-title { font-family: 'Bebas Neue', sans-serif; font-size: 1.1rem; letter-spacing: 0.06em; color: #FF5C00; }
+    .manage-item-sub { font-size: 0.6rem; color: #555; letter-spacing: 0.15em; text-transform: uppercase; margin-top: 4px; }
+    .item-actions { display: flex; gap: 8px; flex-shrink: 0; }
+    .btn-edit {
+      background: transparent; border: 1px solid #222; border-radius: 8px;
+      color: #eee; font-family: 'Space Mono', monospace; font-size: 0.65rem;
+      padding: 6px 12px; cursor: pointer; transition: all 0.15s; letter-spacing: 0.1em;
+    }
+    .btn-edit:hover { border-color: #FF5C00; color: #FF5C00; }
+    .btn-reset {
+      background: transparent; border: 1px solid #222; border-radius: 8px;
+      color: #555; font-family: 'Space Mono', monospace; font-size: 0.65rem;
+      padding: 6px 12px; cursor: pointer; transition: all 0.15s; letter-spacing: 0.1em;
+    }
+    .btn-reset:hover { border-color: #888; color: #eee; }
+    .btn-delete {
+      background: transparent; border: 1px solid #2a1010; border-radius: 8px;
+      color: #e03434; font-family: 'Space Mono', monospace; font-size: 0.65rem;
+      padding: 6px 12px; cursor: pointer; transition: all 0.15s; letter-spacing: 0.1em;
+    }
+    .btn-delete:hover { background: #1a0808; }
+    .manage-empty { text-align: center; color: #555; font-size: 0.7rem; letter-spacing: 0.2em; text-transform: uppercase; padding: 30px 0; }
+
+    /* 3-DOT MENU */
+    .card-menu-wrap {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      z-index: 10;
+    }
+    .three-dot-btn {
+      background: transparent;
+      border: none;
+      color: #444;
+      font-size: 1.2rem;
+      cursor: pointer;
+      padding: 4px 8px;
+      border-radius: 8px;
+      transition: color 0.15s, background 0.15s;
+      line-height: 1;
+      letter-spacing: 0.05em;
+    }
+    .three-dot-btn:hover { color: #eee; background: #1e1e1e; }
+    .card-dropdown {
+      position: absolute;
+      top: 32px;
+      right: 0;
+      background: #1a1a1a;
+      border: 1px solid #2a2a2a;
+      border-radius: 10px;
+      overflow: hidden;
+      min-width: 140px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.5);
+    }
+    .card-dropdown-btn {
+      display: block;
+      width: 100%;
+      background: transparent;
+      border: none;
+      color: #e03434;
+      font-family: 'Space Mono', monospace;
+      font-size: 0.7rem;
+      letter-spacing: 0.1em;
+      padding: 12px 16px;
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .card-dropdown-btn:hover { background: #2a1010; }
+
+    .toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+      background: #1a1a1a; border: 1px solid #333; border-radius: 12px;
+      color: #eee; font-family: 'Space Mono', monospace; font-size: 0.7rem;
+      letter-spacing: 0.1em; padding: 12px 22px; z-index: 200;
+      animation: toast-in 0.3s ease;
+    }
+    .toast.error { border-color: #4a1010; color: #e03434; }
+    @keyframes toast-in { from { opacity: 0; transform: translateX(-50%) translateY(10px); } to { opacity: 1; transform: translateX(-50%) translateY(0); } }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+
+    // ── helpers ──────────────────────────────────────────────────────────────
+    function formatRemaining(ms) {
+      if (ms <= 0) return null;
+      const s = Math.floor(ms / 1000);
+      const m = Math.floor(s / 60);
+      const h = Math.floor(m / 60);
+      const d = Math.floor(h / 24);
+      if (d > 0) return `${d}j ${h % 24}h`;
+      if (h > 0) return `${h}h ${m % 60}m`;
+      if (m > 0) return `${m}m ${s % 60}s`;
+      return `${s}s`;
+    }
+
+    function useNow() {
+      const [now, setNow] = useState(Date.now());
+      useEffect(() => {
+        const t = setInterval(() => setNow(Date.now()), 1000);
+        return () => clearInterval(t);
+      }, []);
+      return now;
+    }
+
+    // ── CountdownBadge ────────────────────────────────────────────────────────
+    function CountdownBadge({ expiresAt, totalDuration }) {
+      const now = useNow();
+      if (!expiresAt) return null;
+      const remaining = expiresAt - now;
+      const expired  = remaining <= 0;
+      const urgent   = !expired && remaining < 60_000;
+      const warning  = !expired && !urgent && remaining < 600_000;
+      const pct      = totalDuration > 0 ? Math.max(0, Math.min(100, (remaining / totalDuration) * 100)) : 0;
+      const barColor = expired ? "#1e1e1e" : urgent ? "#e03434" : warning ? "#ffaa00" : "#FF5C00";
+      const cls      = expired ? "done" : urgent ? "urgent" : warning ? "warning" : "";
+      return (
+        <div className="countdown-wrap">
+          <div className={`countdown-badge ${cls}`}>
+            <span className={`cd-dot ${!expired ? "live" : ""}`} />
+            {expired ? "Sondage terminé" : `Ferme dans ${formatRemaining(remaining)}`}
+          </div>
+          {totalDuration > 0 && (
+            <div className="time-bar-bg">
+              <div className="time-bar-fill" style={{ width: pct + "%", background: barColor }} />
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    const DURATION_OPTIONS = [
+      { label: "5 minutes",    value: 5 * 60 * 1000 },
+      { label: "15 minutes",   value: 15 * 60 * 1000 },
+      { label: "1 heure",      value: 60 * 60 * 1000 },
+      { label: "6 heures",     value: 6 * 60 * 60 * 1000 },
+      { label: "1 jour",       value: 24 * 60 * 60 * 1000 },
+      { label: "3 jours",      value: 3 * 24 * 60 * 60 * 1000 },
+      { label: "1 semaine",    value: 7 * 24 * 60 * 60 * 1000 },
+      { label: "2 semaines",   value: 14 * 24 * 60 * 60 * 1000 },
+      { label: "1 mois (max)", value: 30 * 24 * 60 * 60 * 1000 },
+    ];
+
+    // ── Toast ─────────────────────────────────────────────────────────────────
+    function Toast({ msg, type, onDone }) {
+      useEffect(() => {
+        const t = setTimeout(onDone, 2500);
+        return () => clearTimeout(t);
+      }, []);
+      return <div className={`toast ${type === "error" ? "error" : ""}`}>{msg}</div>;
+    }
+
+    // ── Main App ──────────────────────────────────────────────────────────────
+    function App() {
+      const [votes, setVotes]           = useState([]);
+      const [loading, setLoading]       = useState(true);
+      const [fbReady, setFbReady]       = useState(false);
+      const [showCreate, setShowCreate] = useState(false);
+      const [showManage, setShowManage] = useState(false);
+      const [editTarget, setEditTarget] = useState(null);
+      const [saving, setSaving]         = useState(false);
+      const [toast, setToast]           = useState(null);
+      const [form, setForm]             = useState({ title: "", q1: "", q2: "", duration: 5 * 60 * 1000 });
+      const [editForm, setEditForm]     = useState({ title: "", q1: "", q2: "" });
+      // store which votes the current user has voted on (by firebaseKey)
+      const [voted, setVoted]           = useState(() => JSON.parse(localStorage.getItem("voted") || "{}"));
+      const [isAdmin, setIsAdmin]       = useState(() => localStorage.getItem("isAdmin") === "true");
+      const [showAdminLogin, setShowAdminLogin] = useState(false);
+      const [adminPwd, setAdminPwd]     = useState("");
+      const [openMenuId, setOpenMenuId] = useState(null);
+      const now = useNow();
+
+      function showToast(msg, type = "info") {
+        setToast({ msg, type });
+      }
+
+      function tryAdminLogin() {
+        if (adminPwd === "adima095") {
+          setIsAdmin(true);
+          localStorage.setItem("isAdmin", "true");
+          setShowAdminLogin(false);
+          setAdminPwd("");
+          showToast("Mode admin activé ✓");
+        } else {
+          showToast("Mot de passe incorrect.", "error");
+          setAdminPwd("");
+        }
+      }
+
+      function logoutAdmin() {
+        setIsAdmin(false);
+        localStorage.removeItem("isAdmin");
+        showToast("Mode admin désactivé.");
+      }
+
+
+
+      // Wait for Firebase to be injected via the module script
+      useEffect(() => {
+        let tries = 0;
+        const check = setInterval(() => {
+          if (window.__firebase) { setFbReady(true); clearInterval(check); }
+          if (++tries > 50) { clearInterval(check); showToast("Impossible de se connecter à Firebase.", "error"); setLoading(false); }
+        }, 100);
+        return () => clearInterval(check);
+      }, []);
+
+      // Subscribe to votes in realtime
+      useEffect(() => {
+        if (!fbReady) return;
+        const { db, ref, onValue } = window.__firebase;
+        const votesRef = ref(db, "votes");
+        const unsub = onValue(votesRef, snapshot => {
+          const data = snapshot.val();
+          if (!data) { setVotes([]); setLoading(false); return; }
+          const list = Object.entries(data).map(([key, v]) => ({ ...v, firebaseKey: key }));
+          list.sort((a, b) => b.createdAtMs - a.createdAtMs);
+          setVotes(list);
+          setLoading(false);
+        }, err => {
+          showToast("Erreur Firebase : " + err.message, "error");
+          setLoading(false);
+        });
+        return () => unsub();
+      }, [fbReady]);
+
+      // Persist voted map to localStorage
+      useEffect(() => {
+        localStorage.setItem("voted", JSON.stringify(voted));
+      }, [voted]);
+
+      async function createVote() {
+        if (!form.title.trim() || !form.q1.trim() || !form.q2.trim()) {
+          showToast("Remplis tous les champs.", "error"); return;
+        }
+        setSaving(true);
+        try {
+          const { db, ref, push } = window.__firebase;
+          const dur = Number(form.duration);
+          await push(ref(db, "votes"), {
+            title: form.title.trim(),
+            q1: form.q1.trim(),
+            q2: form.q2.trim(),
+            votes: { 0: 0, 1: 0 },
+            createdAt: new Date().toLocaleString("fr-FR"),
+            createdAtMs: Date.now(),
+            expiresAt: dur > 0 ? Date.now() + dur : null,
+            totalDuration: dur > 0 ? dur : null,
+          });
+          setForm({ title: "", q1: "", q2: "", duration: 5 * 60 * 1000 });
+          setShowCreate(false);
+          showToast("Sondage créé !");
+        } catch (e) {
+          showToast("Erreur : " + e.message, "error");
+        }
+        setSaving(false);
+      }
+
+      async function doVote(firebaseKey, choice) {
+        if (voted[firebaseKey] !== undefined) return;
+        const v = votes.find(x => x.firebaseKey === firebaseKey);
+        if (!v) return;
+        if (v.expiresAt && Date.now() > v.expiresAt) { showToast("Ce sondage est terminé.", "error"); return; }
+        try {
+          const { db, ref, update } = window.__firebase;
+          const current = v.votes?.[choice] ?? 0;
+          await update(ref(db, `votes/${firebaseKey}/votes`), { [choice]: current + 1 });
+          setVoted(prev => ({ ...prev, [firebaseKey]: choice }));
+        } catch (e) {
+          showToast("Erreur vote : " + e.message, "error");
+        }
+      }
+
+      async function deleteVote(firebaseKey) {
+        if (!confirm("Supprimer ce sondage ?")) return;
+        try {
+          const { db, ref, remove } = window.__firebase;
+          await remove(ref(db, `votes/${firebaseKey}`));
+          showToast("Sondage supprimé.");
+        } catch (e) {
+          showToast("Erreur : " + e.message, "error");
+        }
+      }
+
+      async function resetVote(firebaseKey) {
+        if (!confirm("Remettre les votes à zéro ?")) return;
+        try {
+          const { db, ref, update } = window.__firebase;
+          await update(ref(db, `votes/${firebaseKey}/votes`), { 0: 0, 1: 0 });
+          setVoted(prev => { const n = { ...prev }; delete n[firebaseKey]; return n; });
+          showToast("Votes remis à zéro.");
+        } catch (e) {
+          showToast("Erreur : " + e.message, "error");
+        }
+      }
+
+      function openEdit(v) {
+        setEditTarget(v.firebaseKey);
+        setEditForm({ title: v.title, q1: v.q1, q2: v.q2 });
+        setShowManage(false);
+      }
+
+      async function saveEdit() {
+        if (!editForm.title.trim() || !editForm.q1.trim() || !editForm.q2.trim()) {
+          showToast("Remplis tous les champs.", "error"); return;
+        }
+        setSaving(true);
+        try {
+          const { db, ref, update } = window.__firebase;
+          await update(ref(db, `votes/${editTarget}`), {
+            title: editForm.title.trim(),
+            q1: editForm.q1.trim(),
+            q2: editForm.q2.trim(),
+          });
+          setEditTarget(null);
+          setShowManage(true);
+          showToast("Sondage modifié !");
+        } catch (e) {
+          showToast("Erreur : " + e.message, "error");
+        }
+        setSaving(false);
+      }
+
+      return (
+        <div className="app">
+          {/* TOPBAR */}
+          <div className="topbar" style={{justifyContent: "space-between"}}>
+            {isAdmin ? (
+              <button className="manage-btn" style={{borderColor: "#FF5C00", color: "#FF5C00"}} onClick={logoutAdmin}>
+                ⬤ Admin
+              </button>
+            ) : (
+              <button className="manage-btn" onClick={() => setShowAdminLogin(true)}>
+                Admin
+              </button>
+            )}
+            <button className="manage-btn" onClick={() => setShowManage(true)}>
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="3"/>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+              </svg>
+              Gérer
+            </button>
+          </div>
+
+          <h1 className="title">VOTE</h1>
+          <p className="sub">Crée un sondage · vote · vois les résultats</p>
+          <button className="create-btn" onClick={() => setShowCreate(true)}>+ Créer un vote</button>
+
+          {/* VOTE LIST */}
+          <div className="votes-list">
+            {loading ? (
+              <div className="loading-spinner">
+                <div className="spinner" />
+                Chargement…
+              </div>
+            ) : votes.length === 0 ? (
+              <div className="empty">Aucun vote pour l'instant.<br/>Appuie sur le bouton orange !</div>
+            ) : votes.map(v => {
+              const isExpired   = v.expiresAt && now > v.expiresAt;
+              const myVote      = voted[v.firebaseKey];
+              const hasVoted    = myVote !== undefined;
+              const showResults = hasVoted || isExpired;
+              const counts      = [v.votes?.[0] ?? 0, v.votes?.[1] ?? 0];
+              const total       = counts[0] + counts[1];
+              const pct         = [
+                total > 0 ? Math.round(counts[0] / total * 100) : 0,
+                total > 0 ? Math.round(counts[1] / total * 100) : 0,
+              ];
+              return (
+                <div className={`vote-card ${isExpired ? "expired" : ""}`} key={v.firebaseKey}>
+                  {isAdmin && (
+                    <div className="card-menu-wrap">
+                      <button className="three-dot-btn" onClick={() => setOpenMenuId(openMenuId === v.firebaseKey ? null : v.firebaseKey)}>
+                        •••
+                      </button>
+                      {openMenuId === v.firebaseKey && (
+                        <div className="card-dropdown">
+                          <button className="card-dropdown-btn" onClick={() => { deleteVote(v.firebaseKey); setOpenMenuId(null); }}>
+                            🗑 Supprimer
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  <h3>{v.title}</h3>
+                  <CountdownBadge expiresAt={v.expiresAt} totalDuration={v.totalDuration} />
+                  {[v.q1, v.q2].map((q, idx) =>
+                    showResults ? (
+                      <div className="result-row" key={idx}>
+                        <div className="result-labels">
+                          <span style={{ color: myVote === idx ? "#FF5C00" : "#eee" }}>
+                            {q}{myVote === idx ? " ✓" : ""}
+                          </span>
+                          <span style={{ color: "#555" }}>{pct[idx]}% · {counts[idx]} vote{counts[idx] !== 1 ? "s" : ""}</span>
+                        </div>
+                        <div className="result-bar-bg">
+                          <div className="result-bar-fill" style={{ width: pct[idx] + "%" }} />
+                        </div>
+                      </div>
+                    ) : (
+                      <button className="opt-btn" key={idx} onClick={() => doVote(v.firebaseKey, idx)} disabled={isExpired}>{q}</button>
+                    )
+                  )}
+                  <div className="vote-meta">Créé le {v.createdAt} · {total} vote{total !== 1 ? "s" : ""} au total</div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* CREATE MODAL */}
+          {showCreate && (
+            <div className="overlay" onClick={e => e.target === e.currentTarget && setShowCreate(false)}>
+              <div className="modal">
+                <button className="close-btn" onClick={() => setShowCreate(false)}>✕</button>
+                <h2>Nouveau Vote</h2>
+                <div className="field">
+                  <label>Titre du vote</label>
+                  <input autoFocus value={form.title} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} placeholder="" />
+                </div>
+                <div className="field">
+                  <label>Option 1</label>
+                  <input value={form.q1} onChange={e => setForm(f => ({ ...f, q1: e.target.value }))} placeholder="" />
+                </div>
+                <div className="field">
+                  <label>Option 2</label>
+                  <input value={form.q2} onChange={e => setForm(f => ({ ...f, q2: e.target.value }))} placeholder="" onKeyDown={e => e.key === "Enter" && createVote()} />
+                </div>
+                <div className="field">
+                  <label>⏱ Durée du sondage</label>
+                  <select value={form.duration} onChange={e => setForm(f => ({ ...f, duration: e.target.value }))}>
+                    {DURATION_OPTIONS.map(opt => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
+                  </select>
+                  <div className="field-hint">Maximum 1 mois. Le sondage se clôture automatiquement après cette durée.</div>
+                </div>
+                <div className="modal-actions">
+                  <button className="btn-cancel" onClick={() => setShowCreate(false)}>Annuler</button>
+                  <button className="btn-submit" onClick={createVote} disabled={saving}>{saving ? "..." : "Créer le vote"}</button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* MANAGE MODAL */}
+          {showManage && (
+            <div className="overlay" onClick={e => e.target === e.currentTarget && setShowManage(false)}>
+              <div className="manage-modal">
+                <button className="close-btn" onClick={() => setShowManage(false)}>✕</button>
+                <h2>Gérer les votes</h2>
+                {votes.length === 0
+                  ? <div className="manage-empty">Aucun sondage pour l'instant</div>
+                  : votes.map(v => {
+                      const counts  = [v.votes?.[0] ?? 0, v.votes?.[1] ?? 0];
+                      const total   = counts[0] + counts[1];
+                      const expired = v.expiresAt && Date.now() > v.expiresAt;
+                      return (
+                        <div className="manage-item" key={v.firebaseKey}>
+                          <div>
+                            <div className="manage-item-title">{v.title}</div>
+                            <div className="manage-item-sub">
+                              {total} vote{total !== 1 ? "s" : ""} · {v.createdAt}
+                              {expired ? " · TERMINÉ" : v.expiresAt ? " · EN COURS" : ""}
+                            </div>
+                          </div>
+                          <div className="item-actions">
+                            <button className="btn-delete" onClick={() => deleteVote(v.firebaseKey)}>Suppr.</button>
+                          </div>
+                        </div>
+                      );
+                    })
+                }
+              </div>
+            </div>
+          )}
+
+          {/* EDIT MODAL */}
+          {editTarget && (
+            <div className="overlay" onClick={e => e.target === e.currentTarget && setEditTarget(null)}>
+              <div className="modal">
+                <button className="close-btn" onClick={() => setEditTarget(null)}>✕</button>
+                <h2 style={{ color: "#eee" }}>Modifier</h2>
+                <div className="field">
+                  <label>Titre du vote</label>
+                  <input autoFocus value={editForm.title} onChange={e => setEditForm(f => ({ ...f, title: e.target.value }))} />
+                </div>
+                <div className="field">
+                  <label>Option 1</label>
+                  <input value={editForm.q1} onChange={e => setEditForm(f => ({ ...f, q1: e.target.value }))} />
+                </div>
+                <div className="field">
+                  <label>Option 2</label>
+                  <input value={editForm.q2} onChange={e => setEditForm(f => ({ ...f, q2: e.target.value }))} />
+                </div>
+                <div className="modal-actions">
+                  <button className="btn-cancel" onClick={() => setEditTarget(null)}>Annuler</button>
+                  <button className="btn-submit" onClick={saveEdit} disabled={saving}>{saving ? "..." : "Sauvegarder"}</button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ADMIN LOGIN MODAL */}
+          {showAdminLogin && (
+            <div className="overlay" onClick={e => e.target === e.currentTarget && setShowAdminLogin(false)}>
+              <div className="modal">
+                <button className="close-btn" onClick={() => setShowAdminLogin(false)}>✕</button>
+                <h2>Admin</h2>
+                <div className="field">
+                  <label>Mot de passe</label>
+                  <input
+                    type="password"
+                    autoFocus
+                    value={adminPwd}
+                    onChange={e => setAdminPwd(e.target.value)}
+                    onKeyDown={e => e.key === "Enter" && tryAdminLogin()}
+                    placeholder="••••••••"
+                  />
+                </div>
+                <div className="modal-actions">
+                  <button className="btn-cancel" onClick={() => setShowAdminLogin(false)}>Annuler</button>
+                  <button className="btn-submit" onClick={tryAdminLogin}>Entrer</button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TOAST */}
+          {toast && <Toast msg={toast.msg} type={toast.type} onDone={() => setToast(null)} />}
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
